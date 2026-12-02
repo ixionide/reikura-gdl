@@ -2,8 +2,7 @@ pub const PIXEL_STRIDE: usize = 4;
 
 #[inline]
 pub const fn mul_div_255(lhs: u8, rhs: u8) -> u8 {
-    let mut x = lhs as u16 * rhs as u16;
-    x += 1;
+    let mut x = lhs as u16 * rhs as u16 + 1;
     x += x >> 8;
     (x >> 8) as u8
 }
@@ -38,11 +37,11 @@ pub const fn mul_alpha(color: u32, alpha: u8) -> u32 {
 pub const fn premul_color(color: u32) -> u32 {
     let [r, g, b, a] = unpack_color(color);
 
-    if a == 0xFF {
-        return color;
+    match a {
+        0x00 => 0,
+        0xFF => color,
+        a => bgra_color(mul_div_255(a, r), mul_div_255(a, g), mul_div_255(a, b), a),
     }
-
-    bgra_color(mul_div_255(a, r), mul_div_255(a, g), mul_div_255(a, b), a)
 }
 
 #[inline]

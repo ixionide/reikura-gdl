@@ -1,5 +1,7 @@
 use reikura_util::image::{blend_color, get_alpha, mul_alpha};
 
+use crate::graphic::color;
+
 use super::Image;
 
 #[rustfmt::skip]
@@ -30,7 +32,7 @@ impl BlitParam {
 
 reikura_util::const_iota! {
     u8 = iota,
-    COPY, BLEND, ALPHA
+    COPY, BLEND, COPY_ALPHA, BLEND_ALPHA
 }
 
 #[inline]
@@ -58,6 +60,29 @@ pub fn copy_scaled<S: AsRef<[u32]>, D: AsMut<[u32]>>(
     }
 
     blit_scaled::<S, D, COPY>(src, dst, param, 0);
+}
+
+#[inline]
+pub fn copy_alpha<S: AsRef<[u32]>, D: AsMut<[u32]>>(
+    src: &Image<S>,
+    dst: &mut Image<D>,
+    param: BlitParam,
+    alpha: u8,
+) {
+    match alpha {
+        // 0x00 => dst.draw_rect(color::BLACK, param.sx, param.sy, param.sw, param.sh),
+        0xFF => blit::<S, D, COPY>(src, dst, param, 0),
+        alpha => blit::<S, D, COPY_ALPHA>(src, dst, param, alpha),
+    }
+}
+
+#[inline]
+pub fn copy_alpha_within<D: AsMut<[u32]>>(image: &mut Image<D>, param: BlitParam, alpha: u8) {
+    match alpha {
+        // 0x00 => dst.draw_rect(color::BLACK, param.sx, param.sy, param.sw, param.sh),
+        0xFF => blit_within::<D, COPY>(image, param, 0),
+        alpha => blit_within::<D, COPY_ALPHA>(image, param, alpha),
+    }
 }
 
 #[inline]
@@ -94,20 +119,20 @@ pub fn blend_alpha<S: AsRef<[u32]>, D: AsMut<[u32]>>(
     param: BlitParam,
     alpha: u8,
 ) {
-    if alpha == 0xFF {
-        return blend(src, dst, param);
+    match alpha {
+        0x00 => (),
+        0xFF => blit::<S, D, BLEND>(src, dst, param, 0),
+        alpha => blit::<S, D, BLEND_ALPHA>(src, dst, param, alpha),
     }
-
-    blit::<S, D, ALPHA>(src, dst, param, alpha);
 }
 
 #[inline]
 pub fn blend_alpha_within<D: AsMut<[u32]>>(image: &mut Image<D>, param: BlitParam, alpha: u8) {
-    if alpha == 0xFF {
-        return blend_within(image, param);
+    match alpha {
+        0x00 => (),
+        0xFF => blit_within::<D, BLEND>(image, param, 0),
+        alpha => blit_within::<D, BLEND_ALPHA>(image, param, alpha),
     }
-
-    blit_within::<D, ALPHA>(image, param, alpha);
 }
 
 #[inline]
@@ -117,15 +142,15 @@ pub fn blend_alpha_scaled<S: AsRef<[u32]>, D: AsMut<[u32]>>(
     param: BlitParam,
     alpha: u8,
 ) {
-    if alpha == 0xFF {
-        return blend_scaled(src, dst, param);
-    }
-
     if !param.is_scaled() {
         return blend_alpha(src, dst, param, alpha);
     }
 
-    blit_scaled::<S, D, ALPHA>(src, dst, param, alpha);
+    match alpha {
+        0x00 => (),
+        0xFF => blit_scaled::<S, D, BLEND>(src, dst, param, 0),
+        alpha => blit_scaled::<S, D, BLEND_ALPHA>(src, dst, param, alpha),
+    }
 }
 
 #[inline]
@@ -176,7 +201,19 @@ fn blit<S: AsRef<[u32]>, D: AsMut<[u32]>, const MODE: u8>(
                 }
             }
         }
-        ALPHA => {
+        COPY_ALPHA => {
+            for (src_row, dst_row) in src_rows.zip(dst_rows) {
+                let src_row = src_row.iter().copied();
+                let dst_row = dst_row.iter_mut();
+
+                for (dst_color, src_color) in dst_row.into_iter().zip(src_row) {
+                    // make sure src is opaque before multiplied
+                    let src_color = mul_alpha(src_color | color::BLACK, alpha);
+                    *dst_color = blend_color(*dst_color, src_color);
+                }
+            }
+        }
+        BLEND_ALPHA => {
             for (src_row, dst_row) in src_rows.zip(dst_rows) {
                 let src_row = src_row.iter().copied();
                 let dst_row = dst_row.iter_mut();
@@ -264,11 +301,39 @@ fn blit_within<D: AsMut<[u32]>, const MODE: u8>(image: &mut Image<D>, param: Bli
                 }
             }
         }
-        ALPHA => {
-            if alpha == 0 {
-                return;
-            }
+        COPY_ALPHA => {
+            let mut copy = |y| {
+                let src_start = width * (sy + y) + sx;
+                let dst_start = width * (dy + y) + dx;
+                let mut copy_pixel = |x| {
+                    let src_color = buffer[src_start + x];
+                    // make sure src is opaque before multiplied
+                    let src_color = mul_alpha(src_color | color::BLACK, alpha);
+                    buffer[dst_start + x] = blend_color(buffer[dst_start + x], src_color);
+                };
 
+                if reverse_x {
+                    for x in (0..w).rev() {
+                        copy_pixel(x);
+                    }
+                } else {
+                    for x in 0..w {
+                        copy_pixel(x);
+                    }
+                }
+            };
+
+            if reverse_y {
+                for y in (0..h).rev() {
+                    copy(y);
+                }
+            } else {
+                for y in 0..h {
+                    copy(y);
+                }
+            }
+        }
+        BLEND_ALPHA => {
             let mut blend = |y| {
                 let src_start = width * (sy + y) + sx;
                 let dst_start = width * (dy + y) + dx;
@@ -392,7 +457,7 @@ fn blit_scaled<S: AsRef<[u32]>, D: AsMut<[u32]>, const MODE: u8>(
                 posy += incy;
             }
         }
-        ALPHA => {
+        BLEND_ALPHA => {
             for y in 0..h {
                 let srcy = sy + (posy >> 16) as usize;
                 if srcy < src.height as usize {

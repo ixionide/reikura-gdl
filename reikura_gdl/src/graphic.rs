@@ -134,6 +134,7 @@ impl Graphics {
         src_id: u8,
         dst_id: Option<u8>,
         param: BlitParam,
+        alpha: Option<u8>,
     ) -> Result<()> {
         if dst_id == Some(src_id) {
             let src = self
@@ -141,14 +142,22 @@ impl Graphics {
                 .get_mut(Some(src_id))
                 .ok_or_else(|| anyhow!("failed to get image {src_id}"))?;
 
-            blit::copy_within(src, param);
+            if let Some(alpha) = alpha {
+                blit::copy_alpha_within(src, param, alpha);
+            } else {
+                blit::copy_within(src, param);
+            }
         } else {
             let (src, dst) = self
                 .images
                 .get_pair(src_id, dst_id)
                 .ok_or_else(|| anyhow!("failed to get image {src_id} & {dst_id:?}"))?;
 
-            blit::copy(src, dst, param);
+            if let Some(alpha) = alpha {
+                blit::copy_alpha(src, dst, param, alpha);
+            } else {
+                blit::copy(src, dst, param);
+            }
         }
 
         if dst_id.is_none() || self.images.main == dst_id {

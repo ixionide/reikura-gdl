@@ -27,17 +27,13 @@ pub fn gp(vm: &mut Vm, _info: InstructionInfo) -> anyhow::Result<()> {
 
     let src_id = u8::try_from(src_id_value)?;
     match cmd {
-        BLIT_COPY | BLIT_COPY_ALPHA => {
-            if cmd == BLIT_COPY_ALPHA {
-                // TODO: maybe we need a premultiplied image for this?
-                let _value = parser.read_param::<Value>()?.eval(ctx);
-            }
-
+        BLIT_COPY => {
             let dst_id = u8::try_from(value)?;
             vm.gfx.blit_copy_image(
                 src_id,
                 Some(dst_id),
                 BlitParam::new_offset(sx, sy, sw, sh, dx, dy),
+                None,
             )?;
         }
         BLIT_BLEND => {
@@ -47,6 +43,16 @@ pub fn gp(vm: &mut Vm, _info: InstructionInfo) -> anyhow::Result<()> {
                 Some(dst_id),
                 BlitParam::new_offset(sx, sy, sw, sh, dx, dy),
                 None,
+            )?;
+        }
+        BLIT_COPY_ALPHA => {
+            let dst_id = u8::try_from(value)?;
+            let alpha = parser.read_param::<Value>()?.eval(ctx);
+            vm.gfx.blit_copy_image(
+                src_id,
+                Some(dst_id),
+                BlitParam::new_offset(sx, sy, sw, sh, dx, dy),
+                Some(alpha.clamp(0, 255) as u8),
             )?;
         }
         // NOTE: in crescendo executable if its not full-alpha and the

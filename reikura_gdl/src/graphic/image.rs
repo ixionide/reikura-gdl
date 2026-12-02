@@ -63,7 +63,8 @@ impl<P: AsRef<[u32]> + AsMut<[u32]>> Image<P> {
             buffer,
         })
     }
-
+}
+impl<P: AsMut<[u32]>> Image<P> {
     #[inline]
     pub fn clear(&mut self, color: u32) {
         self.buffer.as_mut().fill(color);
@@ -87,10 +88,7 @@ impl<P: AsRef<[u32]> + AsMut<[u32]>> Image<P> {
     pub fn draw_rect(&mut self, mut color: u32, x: u32, y: u32, w: u32, h: u32) {
         match get_alpha(color) {
             0x00 => return,
-            0xFF => {
-                self.clear_rect(color, x, y, w, h);
-                return;
-            }
+            0xFF => return self.clear_rect(color, x, y, w, h),
             _ => color = premul_color(color),
         }
 
