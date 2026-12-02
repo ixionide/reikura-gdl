@@ -4,7 +4,7 @@ reikura-gdl is an attempt at reimplementation of ikura-gdl engine. An old visual
 
 ## Status
 
-It's very much a work in progress, there is still a lot of work that needs to be done for it to be functional. Currently it can run Crescendo up to the title screen the same way the original does
+It's very much a work in progress, there is still a lot of work that needs to be done for it to be functional. Currently it can run Crescendo up to the title screen the same way the original engine does putting aside the movie playback
 
 ## Motivation
 
