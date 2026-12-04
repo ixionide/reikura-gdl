@@ -126,6 +126,8 @@ impl ApplicationHandler for ReikuraApp {
                 }
 
                 if vm.gfx.request_redraw || self.request_redraw {
+                    // let redraw_timer = std::time::Instant::now();
+
                     let surface = framebuffer.get_surface().unwrap();
                     let mut surface_buffer = surface.buffer_mut().unwrap();
                     let (width, height) = window.surface_size().into();
@@ -143,6 +145,8 @@ impl ApplicationHandler for ReikuraApp {
                     surface_buffer.present().unwrap();
                     vm.gfx.request_redraw = false;
                     self.request_redraw = false;
+
+                    // dbg!(redraw_timer.elapsed());
                 }
 
                 vm.update().unwrap();

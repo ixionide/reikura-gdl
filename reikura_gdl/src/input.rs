@@ -2,7 +2,7 @@ use reikura_util::image::PIXEL_STRIDE;
 
 use crate::{Image, vm::VmContext};
 
-pub const MAX_HOTSPOTS: usize = 0x40;
+const MAX_HOTSPOTS: usize = 0x40;
 
 pub struct ButtonState {
     button: Button,
@@ -15,14 +15,13 @@ pub enum Button {
 }
 
 pub struct InputManager {
-    // inputs: HashMap<Input, InputState>,
     focused: Option<u8>,
     // TODO: refactor
     button: Option<ButtonState>,
-    pub default_key_map: Option<u8>,
-    pub keymaps: [Option<Keymap>; MAX_HOTSPOTS],
-    pub hotspots: [Option<Hotspot>; MAX_HOTSPOTS],
-    pub hitmask: Option<Hitmask>,
+    entry_hotspot: Option<u8>,
+    keymaps: [Option<Keymap>; MAX_HOTSPOTS],
+    hotspots: [Option<Hotspot>; MAX_HOTSPOTS],
+    hitmask: Option<Hitmask>,
     cursor_pos: Option<(i32, i32)>,
 }
 
@@ -31,7 +30,7 @@ impl InputManager {
         Self {
             focused: None,
             button: None,
-            default_key_map: None,
+            entry_hotspot: None,
             keymaps: [const { None }; MAX_HOTSPOTS],
             hotspots: [const { None }; MAX_HOTSPOTS],
             hitmask: None,
@@ -102,14 +101,57 @@ impl InputManager {
 
         ACTION_NONE
     }
+
+    pub fn set_entry_hotspot(&mut self, hotspot_id: u8) {
+        self.entry_hotspot = Some(hotspot_id % MAX_HOTSPOTS as u8);
+    }
+
+    pub fn insert_hotspot(
+        &mut self,
+        mut id: u8,
+        rect: [i32; 4],
+        state_storage: StateStorage,
+        state_index: u16,
+        unknown: [u8; 3],
+    ) {
+        id %= MAX_HOTSPOTS as u8;
+        self.hotspots[id as usize] = Some(Hotspot {
+            id,
+            rect,
+            state_storage,
+            state_index: state_index as usize,
+            _unknown: unknown,
+        })
+    }
+
+    pub fn insert_keymap(&mut self, mut id: u8, neighbors_hotspot: [u8; 4], unknown: [u8; 4]) {
+        id %= MAX_HOTSPOTS as u8;
+        self.keymaps[id as usize] = Some(Keymap {
+            id,
+            neighbors_hotspot,
+            _unknown: unknown,
+        })
+    }
+
+    pub fn insert_hitmask(&mut self, x: i32, y: i32, image: Image) {
+        self.hitmask = Some(Hitmask {
+            _x: x,
+            _y: y,
+            image,
+        });
+    }
+
+    pub fn remove_hitmask(&mut self) {
+        self.hitmask = None;
+    }
 }
 
-pub struct Hotspot {
-    pub id: u8,
-    pub rect: [i32; 4],
-    pub state_storage: StateStorage,
-    pub state_index: usize,
-    pub _unknown: [u8; 3],
+struct Hotspot {
+    id: u8,
+    rect: [i32; 4],
+    state_storage: StateStorage,
+    state_index: usize,
+    _unknown: [u8; 3],
 }
 
 #[repr(u8)]
@@ -132,33 +174,36 @@ impl Hotspot {
     }
 }
 
-pub struct Keymap {
-    pub id: u8,
-    pub map: [u8; 8], // TODO: figure out the remaining 4 bytes
+#[allow(unused)]
+struct Keymap {
+    id: u8,
+    neighbors_hotspot: [u8; 4],
+    _unknown: [u8; 4], // TODO: figure out this
 }
 
+#[allow(unused)]
 impl Keymap {
     pub fn up(&self) -> u8 {
-        self.map[0]
+        self.neighbors_hotspot[0]
     }
 
     pub fn down(&self) -> u8 {
-        self.map[1]
+        self.neighbors_hotspot[1]
     }
 
     pub fn left(&self) -> u8 {
-        self.map[2]
+        self.neighbors_hotspot[2]
     }
 
     pub fn right(&self) -> u8 {
-        self.map[3]
+        self.neighbors_hotspot[3]
     }
 }
 
-pub struct Hitmask {
-    pub x: i32,
-    pub y: i32,
-    pub image: Image,
+struct Hitmask {
+    _x: i32,
+    _y: i32,
+    image: Image,
 }
 
 impl Hitmask {

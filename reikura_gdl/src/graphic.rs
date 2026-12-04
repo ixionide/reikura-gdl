@@ -60,6 +60,8 @@ impl Graphics {
             return;
         };
 
+        // let update_timer = std::time::Instant::now();
+
         let frame_time = frame_step * FRAME_INTERVAL_MS;
         transition.advance(frame_time);
         let finished = transition.is_finished();
@@ -80,6 +82,8 @@ impl Graphics {
         }
 
         self.request_redraw = true;
+
+        // dbg!(update_timer.elapsed());
     }
 
     pub fn unset_main_image(&mut self) {

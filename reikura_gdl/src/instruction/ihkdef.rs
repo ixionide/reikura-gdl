@@ -4,9 +4,9 @@ use crate::{
 };
 
 pub fn ihkdef(vm: &mut Vm, _info: InstructionInfo) -> anyhow::Result<()> {
-    let default = vm.parser.read_param::<Value>()?.eval(&vm.ctx);
+    let hotspot_id = vm.parser.read_param::<Value>()?.eval(&vm.ctx);
 
-    vm.input.default_key_map = Some(default.try_into()?);
+    vm.input.set_entry_hotspot(u8::try_from(hotspot_id)?);
 
     Ok(())
 }

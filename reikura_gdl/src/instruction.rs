@@ -187,9 +187,7 @@ pub static INSTRUCTION_SET: [Instruction; 256] = const {
     insts[0xA5] = Inst::new("KIDFN", kidfn);
     insts[0xA6] = stub("KIDHABA");
     insts[0xA7] = stub("KIDSCAN");
-
-    insts[0xAD] = stub("<AD>");
-
+    insts[0xAD] = stub("SETFACEPOS");
     insts[0xAE] = stub("SETKIDWNDPUTPOS");
     insts[0xAF] = stub("SETMESWNDPUTPOS");
     insts[0xB0] = stub("INNAME");
