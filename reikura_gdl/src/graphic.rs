@@ -1,5 +1,6 @@
 pub mod blit;
 pub mod color;
+pub mod draw;
 mod image;
 mod transition;
 
@@ -8,9 +9,10 @@ pub use self::{
     image::{Image, ImageRegistry, MAX_IMAGE},
 };
 
-use crate::{graphic::transition::Transition, vm::FRAME_INTERVAL_MS};
 use anyhow::{Result, anyhow, bail};
 use reikura_util::image::bgr_color;
+
+use crate::{graphic::transition::Transition, vm::FRAME_INTERVAL_MS};
 
 pub struct Graphics {
     pub display: Image,

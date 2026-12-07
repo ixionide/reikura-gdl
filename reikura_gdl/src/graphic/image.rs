@@ -1,9 +1,6 @@
-#![allow(clippy::too_many_arguments)]
-
 use anyhow::{Result, bail};
-use reikura_util::image::{blend_premultiplied_color, get_alpha, premul_color};
 
-use crate::graphic::BlitParam;
+use crate::graphic::{BlitParam, color};
 
 pub const MAX_IMAGE: usize = 128;
 
@@ -24,7 +21,7 @@ impl Image {
         Self {
             width,
             height,
-            buffer: vec![super::color::BLACK; width as usize * height as usize],
+            buffer: vec![color::BLACK; width as usize * height as usize],
         }
     }
 
@@ -33,16 +30,14 @@ impl Image {
             bail!("invalid bytes length");
         }
 
-        let buffer = unsafe {
-            let ptr = bytes.as_ptr().cast::<u32>();
-            let len = bytes.len() / size_of::<u32>();
-            std::slice::from_raw_parts(ptr, len).to_vec()
-        };
-
         Ok(Self {
             width,
             height,
-            buffer,
+            buffer: unsafe {
+                let ptr = bytes.as_ptr().cast::<u32>();
+                let len = bytes.len() / size_of::<u32>();
+                std::slice::from_raw_parts(ptr, len).to_vec()
+            },
         })
     }
 
@@ -64,46 +59,11 @@ impl<P: AsRef<[u32]> + AsMut<[u32]>> Image<P> {
         })
     }
 }
+
 impl<P: AsMut<[u32]>> Image<P> {
     #[inline]
     pub fn clear(&mut self, color: u32) {
         self.buffer.as_mut().fill(color);
-    }
-
-    #[inline]
-    pub fn clear_rect(&mut self, color: u32, x: u32, y: u32, w: u32, h: u32) {
-        let buffer = self.buffer.as_mut();
-        let rows = buffer
-            .chunks_exact_mut(self.width as usize)
-            .skip(y as usize)
-            .take(h as usize)
-            .map(|row| &mut row[x as usize..][..w as usize]);
-
-        for row in rows {
-            row.fill(color);
-        }
-    }
-
-    #[inline]
-    pub fn draw_rect(&mut self, mut color: u32, x: u32, y: u32, w: u32, h: u32) {
-        match get_alpha(color) {
-            0x00 => return,
-            0xFF => return self.clear_rect(color, x, y, w, h),
-            _ => color = premul_color(color),
-        }
-
-        let buffer = self.buffer.as_mut();
-        let rows = buffer
-            .chunks_exact_mut(self.width as usize)
-            .skip(y as usize)
-            .take(h as usize)
-            .map(|row| &mut row[x as usize..][..w as usize]);
-
-        for row in rows {
-            for dst_color in row {
-                *dst_color = blend_premultiplied_color(*dst_color, color);
-            }
-        }
     }
 }
 
