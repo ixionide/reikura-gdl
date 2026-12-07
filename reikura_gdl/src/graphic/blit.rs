@@ -528,6 +528,7 @@ mod tests {
         Image,
         blit::{self, BlitParam, clip_axis},
         color::*,
+        draw,
     };
 
     fn create_test_image(width: u32, height: u32, color: u32) -> Image {
@@ -537,33 +538,30 @@ mod tests {
     }
 
     #[test]
-    fn test_clear_rect() {
-        let mut dst = create_test_image(4, 4, BLUE);
-
-        dst.clear_rect(GRAY, 1, 1, 2, 2);
-        #[rustfmt::skip]
-        let expected = [
-            BLUE, BLUE, BLUE, BLUE,
-            BLUE, GRAY, GRAY, BLUE,
-            BLUE, GRAY, GRAY, BLUE,
-            BLUE, BLUE, BLUE, BLUE,
-        ];
-        assert_eq!(dst.buffer, expected);
-    }
-
-    #[test]
     fn test_draw_rect() {
-        let mut dst = create_test_image(4, 4, BLUE);
+        let mut dst1 = create_test_image(4, 4, BLUE);
+        let mut dst2 = create_test_image(4, 4, BLUE);
 
-        dst.draw_rect(BLACK_50, 1, 1, 2, 2);
+        draw::rect(&mut dst1, GRAY, 1, 1, 2, 2, false);
+        draw::rect(&mut dst2, BLACK_50, 1, 1, 2, 2, false);
+
         #[rustfmt::skip]
-        let expected = [
+        let expected1 = [
+            BLUE, BLUE, BLUE, BLUE,
+            BLUE, GRAY, GRAY, BLUE,
+            BLUE, GRAY, GRAY, BLUE,
+            BLUE, BLUE, BLUE, BLUE,
+        ];
+        #[rustfmt::skip]
+        let expected2 = [
             BLUE, BLUE, BLUE, BLUE,
             BLUE, NAVY, NAVY, BLUE,
             BLUE, NAVY, NAVY, BLUE,
             BLUE, BLUE, BLUE, BLUE,
         ];
-        assert_eq!(dst.buffer, expected);
+
+        assert_eq!(dst1.buffer, expected1);
+        assert_eq!(dst2.buffer, expected2);
     }
 
     #[test]
@@ -585,7 +583,7 @@ mod tests {
     #[test]
     fn test_blit_blend() {
         let mut src = create_test_image(3, 4, BLACK_50);
-        src.clear_rect(BLACK, 0, 0, 1, 1);
+        draw::rect(&mut src, BLACK, 0, 0, 1, 1, false);
         let mut dst = create_test_image(3, 4, WHITE);
 
         blit::blend(&src, &mut dst, BlitParam::new_offset(0, 0, 1, 2, 1, 1));

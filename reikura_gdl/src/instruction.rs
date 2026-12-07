@@ -24,7 +24,7 @@ inst! {
     r#if,
     exa, exs, exc,
     //
-    vset, gn, gf, gc, /* gi, */ go, gl, gp,
+    vset, gn, gf, gc, /* gi, */ go, gl, gp, gb,
     //
     ml, mp, mf, ms, ser, sep, sed, pcmon, pcml, pcms, pcmend, ses,
     //
@@ -122,7 +122,7 @@ pub static INSTRUCTION_SET: [Instruction; 256] = const {
     insts[0x55] = Inst::new("GO", go);
     insts[0x56] = Inst::new("GL", gl);
     insts[0x57] = Inst::new("GP", gp);
-    insts[0x58] = stub("GB");
+    insts[0x58] = Inst::new("GB", gb);
     insts[0x59] = stub("GPB");
     insts[0x5A] = stub("GPJ");
     insts[0x5B] = stub("PR");

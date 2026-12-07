@@ -135,6 +135,28 @@ impl Graphics {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_rect(
+        &mut self,
+        id: Option<u8>,
+        r: u8,
+        g: u8,
+        b: u8,
+        xor: bool,
+        x: u32,
+        y: u32,
+        w: u32,
+        h: u32,
+    ) -> Result<()> {
+        let Some(image) = self.images.get_mut(id) else {
+            bail!("failed to get image id: {id:?}");
+        };
+
+        draw::rect(image, bgr_color(b, g, r), x, y, w, h, xor);
+
+        Ok(())
+    }
+
     pub fn blit_copy_image(
         &mut self,
         src_id: u8,
