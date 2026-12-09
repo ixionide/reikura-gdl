@@ -223,7 +223,7 @@ impl<const SLOT: usize> Track<SLOT> {
             track_handle: handle,
             _inside_handle: inside_handle,
             handle_slots: [const { None }; SLOT],
-            enabled: false,
+            enabled: true,
         })
     }
 
