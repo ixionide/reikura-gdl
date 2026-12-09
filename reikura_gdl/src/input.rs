@@ -54,7 +54,7 @@ impl InputManager {
         self.button = Some(ButtonState { button, down });
     }
 
-    pub fn get_active_hotspot(&self, vm_ctx: &VmContext, check_count: u8) -> i32 {
+    pub fn get_active_hotspot(&mut self, vm_ctx: &VmContext, check_count: u8) -> i32 {
         const CURSOR_OUTSIDE: i32 = -2;
         const HOTSPOT_NONE: i32 = -1;
 
@@ -75,6 +75,7 @@ impl InputManager {
 
             if hotspot.is_hovered(x, y) || hovered_id == Some(hotspot.id) {
                 if hotspot.is_enabled(vm_ctx) {
+                    self.focused = Some(hotspot.id);
                     return hotspot.id as i32;
                 }
                 break;

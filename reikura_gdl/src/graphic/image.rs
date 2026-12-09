@@ -1,4 +1,4 @@
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 
 use crate::graphic::{BlitParam, color};
 
@@ -25,7 +25,7 @@ impl Image {
         }
     }
 
-    pub fn from_bytes(width: u32, height: u32, bytes: &[u8]) -> anyhow::Result<Self> {
+    pub fn from_bytes(width: u32, height: u32, bytes: &[u8]) -> Result<Self> {
         if bytes.len() != width as usize * height as usize * size_of::<u32>() {
             bail!("invalid bytes length");
         }
@@ -40,14 +40,10 @@ impl Image {
             },
         })
     }
-
-    pub fn dimension(&self) -> (u32, u32) {
-        (self.width, self.height)
-    }
 }
 
 impl<P: AsRef<[u32]> + AsMut<[u32]>> Image<P> {
-    pub fn from_buffer(width: u32, height: u32, buffer: P) -> anyhow::Result<Self> {
+    pub fn from_buffer(width: u32, height: u32, buffer: P) -> Result<Self> {
         if buffer.as_ref().len() != width as usize * height as usize {
             bail!("invalid buffer length");
         }
@@ -91,15 +87,27 @@ impl ImageRegistry {
     }
 
     #[inline]
-    pub fn get_ref(&self, id: Option<u8>) -> Option<&Image> {
-        let id = id.or(self.main)?;
-        self.images[id as usize % MAX_IMAGE].as_ref()
+    pub fn get_ref(&self, id: Option<u8>) -> Result<&Image> {
+        let id = id
+            .or(self.main)
+            .map(|id| id as usize % MAX_IMAGE)
+            .ok_or_else(|| anyhow!("main image is unset"))?;
+
+        self.images[id]
+            .as_ref()
+            .ok_or_else(|| anyhow!("failed to get image: {id}"))
     }
 
     #[inline]
-    pub fn get_mut(&mut self, id: Option<u8>) -> Option<&mut Image> {
-        let id = id.or(self.main)?;
-        self.images[id as usize % MAX_IMAGE].as_mut()
+    pub fn get_mut(&mut self, id: Option<u8>) -> Result<&mut Image> {
+        let id = id
+            .or(self.main)
+            .map(|id| id as usize % MAX_IMAGE)
+            .ok_or_else(|| anyhow!("main image is unset"))?;
+
+        self.images[id]
+            .as_mut()
+            .ok_or_else(|| anyhow!("failed to get image: {id}"))
     }
 
     #[inline]
@@ -115,15 +123,16 @@ impl ImageRegistry {
     }
 
     #[inline]
-    pub fn get_pair(&mut self, src_id: u8, dst_id: Option<u8>) -> Option<(&mut Image, &mut Image)> {
-        let indices = [
-            src_id as usize % MAX_IMAGE,
-            dst_id.or(self.main)? as usize % MAX_IMAGE,
-        ];
+    pub fn get_pair(&mut self, src_id: u8, dst_id: Option<u8>) -> Result<(&mut Image, &mut Image)> {
+        let dst_id = dst_id
+            .or(self.main)
+            .ok_or_else(|| anyhow!("main image is unset"))?;
 
-        match self.images.get_disjoint_mut(indices) {
-            Ok([Some(src), Some(dst)]) => Some((src, dst)),
-            _ => None,
+        let pair = [src_id as usize % MAX_IMAGE, dst_id as usize % MAX_IMAGE];
+
+        match self.images.get_disjoint_mut(pair) {
+            Ok([Some(src), Some(dst)]) => Ok((src, dst)),
+            _ => bail!("failed to get image pair: {} & {}", pair[0], pair[1]),
         }
     }
 }

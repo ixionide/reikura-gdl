@@ -9,7 +9,7 @@ pub use self::{
     image::{Image, ImageRegistry, MAX_IMAGE},
 };
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 use reikura_util::image::bgr_color;
 
 use crate::{graphic::transition::Transition, vm::FRAME_INTERVAL_MS};
@@ -39,7 +39,7 @@ impl Graphics {
 
     #[inline]
     fn update_display(&mut self) {
-        if let Some(main_image) = self.images.get_ref(None) {
+        if let Ok(main_image) = self.images.get_ref(None) {
             let full_region = self.display.region();
             blit::copy(main_image, &mut self.display, full_region);
         } else {
@@ -54,7 +54,7 @@ impl Graphics {
     }
 
     pub fn update(&mut self, frame_step: u32) {
-        let Some(main_image) = self.images.get_ref(None) else {
+        let Ok(main_image) = self.images.get_ref(None) else {
             return;
         };
 
@@ -122,9 +122,7 @@ impl Graphics {
     }
 
     pub fn clear_image(&mut self, id: Option<u8>, r: u8, g: u8, b: u8) -> Result<()> {
-        let Some(image) = self.images.get_mut(id) else {
-            bail!("failed to get image id: {id:?}");
-        };
+        let image = self.images.get_mut(id)?;
 
         image.clear(bgr_color(b, g, r));
 
@@ -135,7 +133,6 @@ impl Graphics {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_rect(
         &mut self,
         id: Option<u8>,
@@ -143,14 +140,9 @@ impl Graphics {
         g: u8,
         b: u8,
         xor: bool,
-        x: u32,
-        y: u32,
-        w: u32,
-        h: u32,
+        [x, y, w, h]: [u32; 4],
     ) -> Result<()> {
-        let Some(image) = self.images.get_mut(id) else {
-            bail!("failed to get image id: {id:?}");
-        };
+        let image = self.images.get_mut(id)?;
 
         draw::rect(image, bgr_color(b, g, r), x, y, w, h, xor);
 
@@ -165,10 +157,7 @@ impl Graphics {
         alpha: Option<u8>,
     ) -> Result<()> {
         if dst_id == Some(src_id) {
-            let src = self
-                .images
-                .get_mut(Some(src_id))
-                .ok_or_else(|| anyhow!("failed to get image {src_id}"))?;
+            let src = self.images.get_mut(Some(src_id))?;
 
             if let Some(alpha) = alpha {
                 blit::copy_alpha_within(src, param, alpha);
@@ -176,10 +165,7 @@ impl Graphics {
                 blit::copy_within(src, param);
             }
         } else {
-            let (src, dst) = self
-                .images
-                .get_pair(src_id, dst_id)
-                .ok_or_else(|| anyhow!("failed to get image {src_id} & {dst_id:?}"))?;
+            let (src, dst) = self.images.get_pair(src_id, dst_id)?;
 
             if let Some(alpha) = alpha {
                 blit::copy_alpha(src, dst, param, alpha);
@@ -202,10 +188,7 @@ impl Graphics {
         param: BlitParam,
         alpha: Option<u8>,
     ) -> Result<()> {
-        let (src, dst) = self
-            .images
-            .get_pair(src_id, dst_id)
-            .ok_or_else(|| anyhow!("failed to get image {src_id} & {dst_id:?}"))?;
+        let (src, dst) = self.images.get_pair(src_id, dst_id)?;
 
         if let Some(alpha) = alpha {
             blit::blend_alpha(src, dst, param, alpha);
@@ -230,10 +213,7 @@ impl Graphics {
             bail!("transition already running");
         }
 
-        let (src, main) = self
-            .images
-            .get_pair(src_id, None)
-            .ok_or_else(|| anyhow!("failed to get image {src_id}"))?;
+        let (src, main) = self.images.get_pair(src_id, None)?;
         let transition_region = self.transition_source.region();
 
         blit::copy(main, &mut self.transition_source, transition_region);
@@ -248,12 +228,9 @@ impl Graphics {
             bail!("transition already running");
         }
 
-        let main = self
-            .images
-            .get_mut(None)
-            .ok_or_else(|| anyhow!("failed to get main image"))?;
-
+        let main = self.images.get_mut(None)?;
         let transition_region = self.transition_source.region();
+
         blit::copy(main, &mut self.transition_source, transition_region);
         main.clear(bgr_color(b, g, r));
 
