@@ -118,6 +118,7 @@ impl Vm {
             self.gfx.update(frame_step);
             self.runtime.accumulator =
                 Duration::from_millis((frame_time % FRAME_INTERVAL_MS) as u64);
+            self.input.update(&self.ctx);
         }
 
         if self.should_tick() {
@@ -137,6 +138,9 @@ impl Vm {
                 self.input.reset_focused_hotspot();
                 self.input.set_button_state(button, down)
             }
+            WindowEvent::Key { key, down } => {
+                self.input.set_key_state(key, down);
+            }
             WindowEvent::Close => self.runtime.state.exit(),
             WindowEvent::CursorMove { x, y } => {
                 // TODO: interact with choice
@@ -147,9 +151,11 @@ impl Vm {
                 self.input.reset_focused_hotspot();
                 self.input.reset_cursor_pos();
             }
-            WindowEvent::Focused(_) => {
+            WindowEvent::Focused(false) => {
                 self.input.reset_focused_hotspot();
+                self.input.reset_input_state();
             }
+            WindowEvent::Focused(true) => {}
         }
     }
 }
