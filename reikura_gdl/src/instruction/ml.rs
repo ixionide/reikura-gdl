@@ -18,10 +18,16 @@ pub fn ml(vm: &mut Vm, _info: InstructionInfo) -> anyhow::Result<()> {
 
     vm.audio.set_bgm(bgm);
 
-    match cmd {
-        AUTO_PLAY => vm.audio.play_bgm(true, None)?,
-        NO_AUTO_PLAY => (),
+    let autoplay = match cmd {
+        AUTO_PLAY => true,
+        NO_AUTO_PLAY => false,
         _ => bail!("unknown cmd: {cmd}"),
+    };
+
+    if autoplay {
+        if let Err(_err) = vm.audio.play_bgm(true, None) {
+            // TODO: log
+        }
     }
 
     Ok(())

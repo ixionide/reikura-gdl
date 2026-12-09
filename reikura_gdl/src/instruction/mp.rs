@@ -28,7 +28,9 @@ pub fn mp(vm: &mut Vm, info: InstructionInfo) -> anyhow::Result<()> {
         _ => bail!("unknown cmd: {cmd}"),
     };
 
-    vm.audio.play_bgm(looping, fade)?;
+    if let Err(_err) = vm.audio.play_bgm(looping, fade) {
+        // TODO: log
+    }
 
     Ok(())
 }

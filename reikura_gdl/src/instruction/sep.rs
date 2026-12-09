@@ -14,7 +14,9 @@ pub fn sep(vm: &mut Vm, info: InstructionInfo) -> anyhow::Result<()> {
         fade = ms.is_positive().then(|| Duration::from_millis(ms as u64));
     }
 
-    vm.audio.play_sfx(slot, fade)?;
+    if let Err(_err) = vm.audio.play_sfx(slot, fade) {
+        // TODO: log
+    }
 
     Ok(())
 }

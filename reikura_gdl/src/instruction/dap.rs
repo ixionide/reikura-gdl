@@ -36,7 +36,9 @@ pub fn dap(vm: &mut Vm, info: InstructionInfo) -> anyhow::Result<()> {
     let bgm = vm.assets.load_cdda(track_num)?;
 
     vm.audio.set_bgm(bgm);
-    vm.audio.play_bgm(looping, fade)?;
+    if let Err(_err) = vm.audio.play_bgm(looping, fade) {
+        // TODO: log
+    }
 
     Ok(())
 }
