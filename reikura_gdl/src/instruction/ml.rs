@@ -24,10 +24,8 @@ pub fn ml(vm: &mut Vm, _info: InstructionInfo) -> anyhow::Result<()> {
         _ => bail!("unknown cmd: {cmd}"),
     };
 
-    if autoplay {
-        if let Err(_err) = vm.audio.play_bgm(true, None) {
-            // TODO: log
-        }
+    if autoplay && let Err(_err) = vm.audio.play_bgm(true, None) {
+        // TODO: log
     }
 
     Ok(())

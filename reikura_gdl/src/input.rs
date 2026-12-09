@@ -15,7 +15,7 @@ pub enum Button {
 }
 
 pub struct InputManager {
-    focused: Option<u8>,
+    focused_hotspot: Option<u8>,
     // TODO: refactor
     button: Option<ButtonState>,
     entry_hotspot: Option<u8>,
@@ -28,7 +28,7 @@ pub struct InputManager {
 impl InputManager {
     pub fn new() -> Self {
         Self {
-            focused: None,
+            focused_hotspot: None,
             button: None,
             entry_hotspot: None,
             keymaps: [const { None }; MAX_HOTSPOTS],
@@ -42,8 +42,8 @@ impl InputManager {
         self.cursor_pos = None;
     }
 
-    pub(crate) fn reset_focused(&mut self) {
-        self.focused = None;
+    pub(crate) fn reset_focused_hotspot(&mut self) {
+        self.focused_hotspot = None;
     }
 
     pub(crate) fn set_cursor_position(&mut self, x: i32, y: i32) {
@@ -58,7 +58,7 @@ impl InputManager {
         const CURSOR_OUTSIDE: i32 = -2;
         const HOTSPOT_NONE: i32 = -1;
 
-        if let Some(focused_id) = self.focused {
+        if let Some(focused_id) = self.focused_hotspot {
             return focused_id as i32;
         }
 
@@ -75,7 +75,7 @@ impl InputManager {
 
             if hotspot.is_hovered(x, y) || hovered_id == Some(hotspot.id) {
                 if hotspot.is_enabled(vm_ctx) {
-                    self.focused = Some(hotspot.id);
+                    self.focused_hotspot = Some(hotspot.id);
                     return hotspot.id as i32;
                 }
                 break;
