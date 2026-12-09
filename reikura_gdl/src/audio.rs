@@ -190,6 +190,7 @@ pub struct Track<const SLOT: usize> {
     track_handle: TrackHandle,
     _inside_handle: Option<TrackHandle>,
     handle_slots: [Option<SoundHandle>; SLOT],
+    enabled: bool,
 }
 
 impl Track<1> {
@@ -222,11 +223,21 @@ impl<const SLOT: usize> Track<SLOT> {
             track_handle: handle,
             _inside_handle: inside_handle,
             handle_slots: [const { None }; SLOT],
+            enabled: false,
         })
     }
 
     pub fn play_slot(&mut self, slot: usize, sound_data: SoundData) -> Result<()> {
-        let new_handle = self.track_handle.play(sound_data)?;
+        let mut new_handle = self.track_handle.play(sound_data)?;
+
+        if !self.enabled {
+            new_handle.stop(Tween {
+                start_time: StartTime::Immediate,
+                duration: Duration::ZERO,
+                easing: Easing::Linear,
+            });
+        }
+
         self.handle_slots[slot] = Some(new_handle);
 
         Ok(())
@@ -243,6 +254,27 @@ impl<const SLOT: usize> Track<SLOT> {
             .as_ref()
             .map(SoundHandle::state)
             .is_none_or(|state| !state.is_advancing())
+    }
+
+    pub fn enable(&mut self) {
+        self.enabled = false;
+        for handle in self.handle_slots.iter_mut() {
+            let Some(handle) = handle.as_mut() else {
+                continue;
+            };
+            handle.seek_to(0.0);
+            handle.resume(DEFAULT_TWEEN);
+        }
+    }
+
+    pub fn disable(&mut self) {
+        self.enabled = false;
+        for handle in self.handle_slots.iter_mut() {
+            let Some(handle) = handle.as_mut() else {
+                continue;
+            };
+            handle.stop(DEFAULT_TWEEN);
+        }
     }
 
     pub fn pause_track(&mut self) {
