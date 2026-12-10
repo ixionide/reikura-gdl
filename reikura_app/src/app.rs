@@ -2,14 +2,15 @@ use std::{ops::DerefMut, path::PathBuf, sync::Arc};
 
 use anyhow::anyhow;
 use reikura_gdl::{
-    Manifest, Vm, WindowEvent as VmWindowEvent,
+    Button as VmButton, Key as VmKey, Manifest, Vm, WindowEvent as VmWindowEvent,
     graphic::{self},
 };
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{StartCause, WindowEvent},
+    event::{KeyEvent, StartCause, WindowEvent},
     event_loop::ActiveEventLoop,
+    keyboard::{Key, NamedKey},
     window::{Window, WindowAttributes, WindowId},
 };
 
@@ -175,7 +176,6 @@ impl ApplicationHandler for ReikuraApp {
 
                 match button {
                     winit::event::ButtonSource::Mouse(mouse_button) => {
-                        use reikura_gdl::Button as VmButton;
                         use winit::event::MouseButton::*;
 
                         let down = state.is_pressed();
@@ -190,6 +190,19 @@ impl ApplicationHandler for ReikuraApp {
                     winit::event::ButtonSource::Touch { .. } => todo!(),
                     _ => (),
                 };
+            }
+            WindowEvent::KeyboardInput {
+                event: KeyEvent {
+                    logical_key, state, ..
+                },
+                ..
+            } => {
+                if let Some(key) = map_key_input(&logical_key) {
+                    vm.handle_window_event(VmWindowEvent::Key {
+                        key,
+                        down: state.is_pressed(),
+                    });
+                }
             }
             WindowEvent::PointerEntered { position, .. }
             | WindowEvent::PointerMoved { position, .. } => {
@@ -206,5 +219,19 @@ impl ApplicationHandler for ReikuraApp {
             }
             _ => (),
         }
+    }
+}
+
+fn map_key_input(key: &Key) -> Option<VmKey> {
+    match key {
+        Key::Named(NamedKey::ArrowUp) => Some(VmKey::Up),
+        Key::Named(NamedKey::ArrowDown) => Some(VmKey::Down),
+        Key::Named(NamedKey::ArrowLeft) => Some(VmKey::Left),
+        Key::Named(NamedKey::ArrowRight) => Some(VmKey::Right),
+        Key::Named(NamedKey::Enter) => Some(VmKey::Enter),
+        Key::Named(NamedKey::Escape) => Some(VmKey::Escape),
+        Key::Named(NamedKey::Control) => Some(VmKey::Ctrl),
+        Key::Named(NamedKey::Shift) => Some(VmKey::Shift),
+        _ => None,
     }
 }

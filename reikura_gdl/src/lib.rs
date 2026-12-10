@@ -22,7 +22,7 @@ pub use self::{
     audio::{Audio, AudioManager},
     cache::CacheManager,
     image::{Image, ImageDecoder},
-    input::{Button, InputManager},
+    input::{Button, InputManager, Key},
     manifest::Manifest,
     parser::{Parser, ScenarioParser},
     runtime::{Runtime, State},

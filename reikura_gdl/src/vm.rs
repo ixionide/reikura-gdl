@@ -109,8 +109,11 @@ impl Vm {
 
     pub fn update(&mut self) -> anyhow::Result<()> {
         let now = Instant::now();
-        self.runtime.accumulator += now - self.runtime.current_time;
+        let dt = now - self.runtime.current_time;
+
+        self.runtime.accumulator += dt;
         self.runtime.current_time = now;
+        self.input.update(&self.ctx, dt);
 
         if self.runtime.accumulator >= FRAME_INTERVAL {
             let frame_time = self.runtime.accumulator.as_millis() as u32;
@@ -134,8 +137,10 @@ impl Vm {
     pub fn handle_window_event(&mut self, event: WindowEvent) {
         match event {
             WindowEvent::Button { button, down } => {
-                self.input.reset_focused_hotspot();
-                self.input.set_button_state(button, down)
+                self.input.set_button_state(button, down);
+            }
+            WindowEvent::Key { key, down } => {
+                self.input.set_key_state(key, down);
             }
             WindowEvent::Close => self.runtime.state.exit(),
             WindowEvent::CursorMove { x, y } => {
@@ -147,9 +152,11 @@ impl Vm {
                 self.input.reset_focused_hotspot();
                 self.input.reset_cursor_pos();
             }
-            WindowEvent::Focused(_) => {
+            WindowEvent::Focused(false) => {
                 self.input.reset_focused_hotspot();
+                self.input.reset_input_state();
             }
+            WindowEvent::Focused(true) => {}
         }
     }
 }
