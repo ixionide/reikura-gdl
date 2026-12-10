@@ -109,8 +109,11 @@ impl Vm {
 
     pub fn update(&mut self) -> anyhow::Result<()> {
         let now = Instant::now();
-        self.runtime.accumulator += now - self.runtime.current_time;
+        let dt = now - self.runtime.current_time;
+
+        self.runtime.accumulator += dt;
         self.runtime.current_time = now;
+        self.input.update(&self.ctx, dt);
 
         if self.runtime.accumulator >= FRAME_INTERVAL {
             let frame_time = self.runtime.accumulator.as_millis() as u32;
@@ -118,7 +121,6 @@ impl Vm {
             self.gfx.update(frame_step);
             self.runtime.accumulator =
                 Duration::from_millis((frame_time % FRAME_INTERVAL_MS) as u64);
-            self.input.update(&self.ctx);
         }
 
         if self.should_tick() {
@@ -135,8 +137,7 @@ impl Vm {
     pub fn handle_window_event(&mut self, event: WindowEvent) {
         match event {
             WindowEvent::Button { button, down } => {
-                self.input.reset_focused_hotspot();
-                self.input.set_button_state(button, down)
+                self.input.set_button_state(button, down);
             }
             WindowEvent::Key { key, down } => {
                 self.input.set_key_state(key, down);

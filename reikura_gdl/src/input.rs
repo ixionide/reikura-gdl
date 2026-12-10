@@ -1,13 +1,18 @@
-use std::ops::{Deref, DerefMut};
+use std::{
+    ops::{Deref, DerefMut},
+    time::Duration,
+};
 
 use reikura_util::image::PIXEL_STRIDE;
 
 use crate::{Image, vm::VmContext};
 
 const MAX_HOTSPOTS: usize = 0x40;
+const ARROW_INITIAL_DELAY: Duration = Duration::from_millis(250);
+const ARROW_REPEAT_INTERVAL: Duration = Duration::from_millis(60);
+const RELEASE_BUFFER_WINDOW: Duration = Duration::from_millis(40);
 
-#[repr(usize)]
-#[derive(PartialEq, Eq, Hash, Clone, Copy)]
+#[derive(PartialEq, Eq, Clone, Copy)]
 pub enum Button {
     Left = 0,
     Right = 1,
@@ -17,8 +22,7 @@ impl Button {
     const COUNT: usize = 2;
 }
 
-#[repr(usize)]
-#[derive(PartialEq, Eq, Hash, Clone, Copy)]
+#[derive(PartialEq, Eq, Clone, Copy)]
 pub enum Key {
     Up = 0,
     Down = 1,
@@ -41,27 +45,39 @@ impl Key {
 #[derive(Default)]
 pub struct InputState {
     pub button_down: [bool; Button::COUNT],
-    pub button_just_released: [bool; Button::COUNT],
+    pub button_just_released: [Option<Duration>; Button::COUNT],
     pub key_down: [bool; Key::COUNT],
-    pub key_just_released: [bool; Key::COUNT],
+    pub key_just_released: [Option<Duration>; Key::COUNT],
+    pub held_arrow: Option<(Key, Duration)>,
 }
 
 impl InputState {
     #[allow(dead_code)]
-    pub(crate) fn is_button_pressed(&self, button: Button) -> bool {
+    pub(crate) fn is_button_down(&self, button: Button) -> bool {
         self.button_down[button as usize]
     }
 
     pub(crate) fn is_button_just_released(&mut self, button: Button) -> bool {
-        std::mem::take(&mut self.button_just_released[button as usize])
+        let btn = &mut self.button_just_released[button as usize];
+        let just_released = btn.is_some_and(|it| it < RELEASE_BUFFER_WINDOW);
+        if just_released {
+            btn.take();
+        }
+        just_released
     }
 
-    pub(crate) fn is_key_pressed(&self, key: Key) -> bool {
+    #[allow(dead_code)]
+    pub(crate) fn is_key_down(&self, key: Key) -> bool {
         self.key_down[key as usize]
     }
 
     pub(crate) fn is_key_just_released(&mut self, key: Key) -> bool {
-        std::mem::take(&mut self.key_just_released[key as usize])
+        let key = &mut self.key_just_released[key as usize];
+        let just_released = key.is_some_and(|it| it < RELEASE_BUFFER_WINDOW);
+        if just_released {
+            key.take();
+        }
+        just_released
     }
 }
 
@@ -101,44 +117,68 @@ impl InputManager {
         }
     }
 
-    pub(crate) fn update(&mut self, vm_ctx: &VmContext) {
-        let arrow_key = Key::ARROW.into_iter().find(|it| self.is_key_pressed(*it));
-        if let Some(arrow_key) = arrow_key {
-            if let Some(mut current) = self.focused_hotspot {
-                // avoid endless recursive
-                for _ in 0..MAX_HOTSPOTS {
-                    let Some(keymap) = &self.keymaps[current as usize] else {
-                        break;
-                    };
-
-                    let next = match arrow_key {
-                        Key::Up => keymap.up(),
-                        Key::Down => keymap.down(),
-                        Key::Left => keymap.left(),
-                        Key::Right => keymap.right(),
-                        _ => unreachable!(),
-                    };
-
-                    let Some(hotspot) = &self.hotspots[next as usize] else {
-                        break;
-                    };
-
-                    if hotspot.is_enabled(vm_ctx) {
-                        self.focused_hotspot = Some(hotspot.id);
-                        break;
-                    } else {
-                        current = hotspot.id;
-                        continue;
-                    }
+    pub(crate) fn update(&mut self, vm_ctx: &VmContext, dt: Duration) {
+        for key in &mut self.state.key_just_released {
+            if let Some(dur) = key {
+                *dur += dt;
+                if *dur >= RELEASE_BUFFER_WINDOW {
+                    *key = None;
                 }
-            } else {
-                dbg!(self.entry_hotspot);
-                self.focused_hotspot = self.entry_hotspot;
             }
         }
 
-        self.state.button_just_released = [false; _];
-        self.state.key_just_released = [false; _];
+        for btn in &mut self.state.button_just_released {
+            if let Some(dur) = btn {
+                *dur += dt;
+                if *dur >= RELEASE_BUFFER_WINDOW {
+                    *btn = None;
+                }
+            }
+        }
+
+        let Some((arrow_key, dur)) = &mut self.state.held_arrow else {
+            return;
+        };
+
+        if *dur == Duration::ZERO {
+            *dur = dt;
+        } else {
+            *dur += dt;
+            if *dur >= ARROW_INITIAL_DELAY {
+                *dur -= ARROW_REPEAT_INTERVAL;
+            } else {
+                return;
+            }
+        }
+
+        let Some(mut current) = self.focused_hotspot else {
+            self.focused_hotspot = self.entry_hotspot;
+            return;
+        };
+
+        // avoid endless loop
+        for _ in 0..MAX_HOTSPOTS {
+            let Some(keymap) = &self.keymaps[current as usize] else {
+                break;
+            };
+            let next = match arrow_key {
+                Key::Up => keymap.up(),
+                Key::Down => keymap.down(),
+                Key::Left => keymap.left(),
+                Key::Right => keymap.right(),
+                _ => unreachable!(),
+            };
+            let Some(hotspot) = &self.hotspots[next as usize] else {
+                break;
+            };
+            if hotspot.is_enabled(vm_ctx) {
+                self.focused_hotspot = Some(hotspot.id);
+                break;
+            } else {
+                current = hotspot.id;
+                continue;
+            }
+        }
     }
 
     pub(crate) fn reset_cursor_pos(&mut self) {
@@ -160,23 +200,30 @@ impl InputManager {
         self.state.button_down[btn] = down;
 
         if !down && was_down {
-            self.state.button_just_released[btn] = true;
+            self.state.button_just_released[btn] = Some(Duration::ZERO);
         }
     }
 
     pub(crate) fn set_key_state(&mut self, key: Key, down: bool) {
-        if down && key.is_arrow_key() {
-            for arrow_key in Key::ARROW {
-                self.state.key_down[arrow_key as usize] = false;
-            }
-        }
-
         let k = key as usize;
         let was_down = self.state.key_down[k];
         self.state.key_down[k] = down;
 
         if !down && was_down {
-            self.state.key_just_released[k] = true;
+            self.state.key_just_released[k] = Some(Duration::ZERO);
+        }
+
+        if key.is_arrow_key() {
+            if down && !was_down {
+                self.state.held_arrow = Some((key, Duration::ZERO));
+            }
+
+            if !down
+                && let Some((held_key, _)) = self.state.held_arrow
+                && held_key == key
+            {
+                self.state.held_arrow = None;
+            }
         }
     }
 
@@ -188,7 +235,9 @@ impl InputManager {
         const CURSOR_OUTSIDE: i32 = -2;
         const HOTSPOT_NONE: i32 = -1;
 
-        if let Some(focused_id) = self.focused_hotspot {
+        if let Some(focused_id) = self.focused_hotspot
+            && focused_id < check_count
+        {
             return focused_id as i32;
         }
 
@@ -303,11 +352,13 @@ impl Hotspot {
     }
 }
 
+#[allow(unused)]
 struct Keymap {
     neighbors_hotspot: [u8; 4],
     _unknown: [u8; 4], // TODO: figure out this
 }
 
+#[allow(unused)]
 impl Keymap {
     pub fn up(&self) -> u8 {
         self.neighbors_hotspot[0]
